@@ -22,21 +22,21 @@ print("\nDescriptive Statistics:\n", df.describe())
 plt.figure(figsize=(6, 4))
 sns.countplot(x='fetal_health', data=df)
 plt.title('Distribution of Fetal Health')
-plt.savefig('fetal_health_distribution.png')
+plt.savefig('Visuals/fetal_health_distribution.png')
 plt.close()
 
 # EDA: Visualize baseline value distribution
 plt.figure(figsize=(6, 4))
 sns.histplot(df['baseline value'], bins=30, kde=True)
 plt.title('Distribution of Baseline Fetal Heart Rate')
-plt.savefig('baseline_value_distribution.png')
+plt.savefig('Visuals/baseline_value_distribution.png')
 plt.close()
 
 # EDA: Correlation heatmap
 plt.figure(figsize=(10, 8))
-sns.heatmap(df.corr(), annot=False, cmap='coolwarm')
+sns.heatmap(df.corr(numeric_only=True), annot=False, cmap='coolwarm')
 plt.title('Correlation Heatmap')
-plt.savefig('correlation_heatmap.png')
+plt.savefig('Visuals/correlation_heatmap.png')
 plt.close()
 
 # Separate features and target
@@ -52,13 +52,17 @@ X_scaled = pd.DataFrame(X_scaled, columns=X.columns)
 y_adjusted = y - 1  # Convert 1,2,3 to 0,1,2
 
 # Split the data
-X_train, X_test, y_train, y_test = train_test_split(X_scaled, y_adjusted, test_size=0.2, random_state=42, stratify=y_adjusted)
+X_train, X_test, y_train, y_test = train_test_split(
+    X_scaled, y_adjusted, test_size=0.2, random_state=42, stratify=y_adjusted
+)
 
 # Initialize models
+# FIX: Removed deprecated 'multi_class' parameter (removed in scikit-learn 1.5+)
+#      Removed deprecated 'use_label_encoder' parameter from XGBClassifier
 models = {
-    'Logistic Regression': LogisticRegression(multi_class='multinomial', max_iter=1000, class_weight='balanced'),
+    'Logistic Regression': LogisticRegression(max_iter=1000, class_weight='balanced'),
     'Random Forest': RandomForestClassifier(random_state=42, class_weight='balanced'),
-    'XGBoost': XGBClassifier(use_label_encoder=False, eval_metric='mlogloss', random_state=42)
+    'XGBoost': XGBClassifier(eval_metric='mlogloss', random_state=42)
 }
 
 # Train and evaluate each model
@@ -76,8 +80,10 @@ param_grid = {
     'subsample': [0.8, 1.0]
 }
 
-grid_search = GridSearchCV(XGBClassifier(use_label_encoder=False, eval_metric='mlogloss', random_state=42),
-                           param_grid, cv=5, scoring='f1_macro', n_jobs=-1)
+grid_search = GridSearchCV(
+    XGBClassifier(eval_metric='mlogloss', random_state=42),
+    param_grid, cv=5, scoring='f1_macro', n_jobs=-1
+)
 grid_search.fit(X_train, y_train)
 
 # Print best parameters and score
@@ -90,7 +96,9 @@ y_pred = best_model.predict(X_test)
 print("\nTuned XGBoost Performance:")
 print(classification_report(y_test, y_pred, target_names=['Normal', 'Suspect', 'Pathological']))
 
-# Save the model and scaler
-joblib.dump(best_model, 'fetalai_model.pkl')
+# Save the model and scaler using native XGBoost format to avoid version warnings
+best_model.get_booster().save_model('fetalai_model.json')   # Native XGBoost format (no version warnings)
 joblib.dump(scaler, 'scaler.pkl')
 print("\nModel and scaler saved successfully.")
+print("Model saved as: fetalai_model.json")
+print("Scaler saved as: scaler.pkl")
